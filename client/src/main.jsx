@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Download, LayoutDashboard, Plu
 import '@fontsource-variable/inter'
 import './style.css'
 import Summary from './Summary'
-import ExpenseTable from './ExpenseTable'
+import ExpenseTable, { pageSize } from './ExpenseTable'
 import ExpenseDialog from './ExpenseDialog'
 import { formatDate, shiftMonth, localDate, request, exportCsv } from './utils'
 import { summarize } from '../../shared/expenses'
@@ -20,6 +20,7 @@ function App() {
   const [notice, setNotice] = useState('')
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
+  const [page, setPage] = useState(0)
 
   async function load() {
     setLoading(true)
@@ -40,6 +41,7 @@ function App() {
   }, [notice])
 
   function clearFilters() {
+    setPage(0)
     setSearch('')
     setCategory('')
   }
@@ -55,7 +57,13 @@ function App() {
     if (saved) {
       remaining.push(saved)
       remaining.sort((a, b) => b.date.localeCompare(a.date) || b._id.localeCompare(a._id))
-      navigate(all, saved.date.slice(0, 7))
+      const period = saved.date.slice(0, 7)
+      navigate(all, period)
+      // An edit can move an expense to another page when the list is re-sorted.
+      const visible = all ? remaining : remaining.filter(row => row.date.startsWith(period))
+      setPage(Math.floor(visible.indexOf(saved) / pageSize))
+    } else if (page > 0 && rows.length === page * pageSize + 1) {
+      setPage(page - 1)
     }
     setExpenses(remaining)
     setNotice({ add: 'Expense added', edit: 'Expense updated', delete: 'Expense deleted' }[dialog.mode])
@@ -95,7 +103,7 @@ function App() {
         <div className="panel empty" role="alert">{error}<button onClick={load}>Retry</button></div> :
         <>
           {!all && <Summary rows={periodRows} previous={previous} />}
-          <ExpenseTable key={[month, all, expenses.length].join('/')}
+          <ExpenseTable page={page} setPage={setPage}
             all={all} rows={rows} search={search} category={category} setSearch={setSearch} setCategory={setCategory}
             clearFilters={clearFilters} open={setDialog} />
         </>}

@@ -137,12 +137,12 @@ form small { color: #be2348; font-size: 13px }
   table, tbody { display: block }
   tr { display: grid; grid-template-columns: 1fr auto; padding: 13px 16px; gap: 6px; border-top: 1px solid var(--border); align-items: center }
   td, td:last-child { padding: 0; width: auto; border: none }
-  td:nth-child(2) { display: none }
-  td:nth-child(3) { grid-row: 2; padding-left: 46px; font-size: 12px }
-  td:last-child { text-align: right }
+  td:nth-child(2) { grid-row: 2; padding-left: 46px }
+  td:nth-child(3) { grid-row: 3; padding-left: 46px; font-size: 12px }
+  td:last-child { grid-column: 2; grid-row: 2 / 4; text-align: right }
   td:nth-child(4) { grid-column: 2; grid-row: 1 }
   .description { gap: 9px }
-  .description span::after { content: none }
+  .tag { padding: 0; background: none }
 }
 @media (max-width: 600px) {
   h1 { font-size: 26px }

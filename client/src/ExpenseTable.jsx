@@ -1,13 +1,14 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Search, ListFilter, Pencil, Trash2, ReceiptText } from 'lucide-react'
 import { categories } from '../../shared/expenses'
 import { styles } from './Summary'
 import { formatDate, money } from './utils'
 
-const pageSize = 8
+export const pageSize = 8
 
-export default function ExpenseTable({ rows, all, search, setSearch, category, setCategory, clearFilters, open }) {
-  const [page, setPage] = useState(0)
+export default function ExpenseTable({
+  rows, all, page, setPage, search, setSearch, category, setCategory, clearFilters, open,
+}) {
   const start = page * pageSize
   const filtered = Boolean(category || search)
   return <section className="panel list">
@@ -50,7 +51,7 @@ export default function ExpenseTable({ rows, all, search, setSearch, category, s
     </> : <div className="empty">
       <ReceiptText size={36} />
       <strong>{filtered ? 'No matching expenses' : 'No expenses yet'}</strong>
-      {filtered ? <button onClick={() => { setPage(0); clearFilters() }}>Clear filters</button> :
+      {filtered ? <button onClick={clearFilters}>Clear filters</button> :
         <button onClick={() => open({ mode: 'add' })}>Add your first expense</button>}
     </div>}
   </section>
