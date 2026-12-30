@@ -49,6 +49,7 @@ app.use('/api', (req, res) => res.status(404).json({ message: 'Unknown API route
 app.use(express.static(fileURLToPath(new URL('../client/dist', import.meta.url))))
 
 app.use((error, req, res, next) => {
+  if (res.headersSent) return next(error)
   if (error.status === 415) return res.status(415).json({ message: 'Unsupported encoding. Send UTF-8 JSON.' })
   if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON.' })
   if (error.type === 'entity.too.large') return res.status(413).json({ message: 'Request too large.' })
@@ -56,5 +57,11 @@ app.use((error, req, res, next) => {
     return res.status(400).json({ message: 'Invalid expense details.' })
   }
   console.error('Expense request failed:', error.name)
-  res.status(503).json({ message: 'Could not access expenses. Check MongoDB and try again.' })
+  if (error instanceof mongoose.mongo.MongoNetworkError ||
+      error instanceof mongoose.mongo.MongoServerSelectionError ||
+      error instanceof mongoose.Error.MongooseServerSelectionError ||
+      error instanceof mongoose.mongo.MongoNotConnectedError) {
+    return res.status(503).json({ message: 'Could not access expenses. Check MongoDB and try again.' })
+  }
+  res.status(500).json({ message: 'An unexpected server error occurred. Please try again.' })
 })

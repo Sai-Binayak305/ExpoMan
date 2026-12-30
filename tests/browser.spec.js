@@ -85,6 +85,53 @@ test('an initial network error can be retried without reloading the page', async
   await expect(page.locator('tbody tr').first()).toBeVisible()
 })
 
+test('invalid submissions focus the first error and describe it to assistive technology', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Add expense', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const submit = dialog.getByRole('button', { name: 'Add expense' })
+  const title = dialog.locator('[name=title]')
+  const amount = dialog.locator('[name=amount]')
+  await submit.click()
+  await expect(title).toBeFocused()
+  await expect(title).toHaveAccessibleName('Description')
+  await expect(title).toHaveAccessibleDescription('Enter a description between 1 and 80 characters.')
+  await title.fill('Tea')
+  await amount.fill('0')
+  await submit.click()
+  await expect(title).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(amount).toBeFocused()
+  await expect(amount).toHaveAttribute('aria-invalid', 'true')
+  await expect(amount).toHaveAccessibleDescription(/two decimal places/)
+  await expect(dialog.getByRole('combobox')).toHaveAccessibleDescription('Choose a category.')
+  await dialog.locator('[name=date]').fill('')
+  await submit.click()
+  await expect(dialog.locator('[name=date]')).toHaveAccessibleDescription('Choose a valid date.')
+})
+
+test('calendar dates stay fixed across time zones while the form defaults to the local day', async ({ browser }) => {
+  const dates = ['2025-01-01', '2024-12-31', '2024-11-03', '2024-03-01', '2024-02-29']
+  const rows = dates.map(date => ({ _id: date, title: date, amountPaise: 100, category: 'Other', date }))
+  for (const [timezoneId, today] of [['America/Los_Angeles', '2024-12-31'], ['Asia/Kolkata', '2025-01-01']]) {
+    const page = await browser.newPage({ timezoneId })
+    try {
+      await page.clock.setFixedTime(new Date('2025-01-01T02:00:00Z'))
+      await page.route('**/api/expenses', route => route.fulfill({ json: rows }))
+      await page.goto('/')
+      await expect(page.locator('tbody .description')).toHaveText(today)
+      await page.getByRole('button', { name: 'Add expense', exact: true }).click()
+      await expect(page.locator('[name=date]')).toHaveValue(today)
+      await page.getByRole('button', { name: 'Cancel' }).click()
+      await page.getByRole('button', { name: 'All expenses' }).click()
+      await expect(page.locator('tbody td:nth-child(3)')).toHaveText([
+        '1 Jan 2025', '31 Dec 2024', '3 Nov 2024', '1 Mar 2024', '29 Feb 2024',
+      ])
+    } finally {
+      await page.close()
+    }
+  }
+})
+
 test('CSV includes every filtered page and deleting the final match on page two returns to page one', async ({ page, request }) => {
   for (let i = 1; i <= 9; i++) {
     const response = await request.post('/api/expenses', {

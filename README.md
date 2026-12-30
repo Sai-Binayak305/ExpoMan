@@ -87,7 +87,7 @@ POST and PUT accept all four fields as JSON with the header `Content-Type: appli
 
 Descriptions must contain 1–80 characters after trimming. Enter a positive amount with up to eight whole digits and two decimal places. Use Food & Dining, Shopping, Transport, Bills, Entertainment or Other. Responses include `_id` and `amountPaise`.
 
-Errors include a readable `message` and, when applicable, per-field `errors`. Expect 400 for invalid fields, JSON or IDs, 404 for missing records, 413 for bodies over 8 KB, 415 for unsupported content types or encodings, and 503 for database access failures.
+Errors include a readable `message` and, when applicable, per-field `errors`. Expect 400 for invalid fields, JSON or IDs, 404 for missing records, 413 for bodies over 8 KB and 415 for unsupported content types or encodings. Database connectivity failures return 503. Unexpected server errors return 500 with a generic message.
 
 ## Verification
 
@@ -99,17 +99,19 @@ npm run build
 npm run test:ui
 ```
 
-The API tests use real HTTP requests and query MongoDB to check what persisted. The browser tests exercise desktop and mobile layouts, filtering, pagination, CSV quoting across pages, invalid forms, network failure and retry, page reload, edits across months, and deletion with cancellation.
+The [API tests](tests/api.test.js) use HTTP requests and query MongoDB to check what persisted. They also simulate a database outage and an application error. The [browser tests](tests/browser.spec.js) cover desktop and mobile layouts, validation and focus, date boundaries in two time zones, filtering, pagination, CSV quoting across pages, network failure and retry, page reload, edits across months and deletion with cancellation.
 
 ## AI development experience
 
-Development used OpenAI Codex for implementation and automated tests. The [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) helped with local code review through Git Tree and its file diff viewer. Code0 chat was unavailable due to provider connection and startup errors. The activities below used the extension's local tools.
+Development used OpenAI Codex for implementation and automated tests. The [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) helped review the local Git history and design regression tests. One Code0 chat through OpenRouter reviewed three questions about the expense form, API failures and calendar dates. The prompt described the behavior and asked for a fix and a test for each issue. The results below distinguish the suggestions from what the tests established.
 
 | Activity | How Code0 helped | Independent check and outcome |
 | --- | --- | --- |
-| Review API input handling | The `server/app.js` diff in `140fbb1` showed the JSON parser and how `parseExpense` maps incoming fields. Reviewing that path exposed missing handling for unsupported request formats. | Sent plain text and JSON with an unsupported charset. Both now return 415 and leave the collection empty. |
-| Check money storage | Switching between `shared/expenses.js` and `server/database.js` in the same commit made it possible to compare the parser's eight-digit limit with the schema's integer range. | Saved ₹0.01 and ₹9,99,99,999.99 via HTTP and read back 1 and 9,999,999,999 paise. A direct attempt to save fractional paise failed and preserved the stored value. |
-| Debug expense pagination | The `1e4b4d9` diffs showed that `ExpenseTable` held the page number while `main.jsx` sorted edited rows. That split explained why a saved entry could disappear from view. | Reproduced the failure in Chrome when moving a ride from page one to page three. The dashboard now selects the page containing the saved record. The regression test checks the row and page range. |
+| Make form errors accessible | Code0 chat suggested linking each error with `aria-describedby` and moving focus after validation. | Chrome reproduced the original focus failure. [ExpenseDialog](client/src/ExpenseDialog.jsx) now focuses the first invalid field after React renders its message. Playwright checks that focus moves from description to amount after a correction and that all four fields expose their error descriptions. |
+| Distinguish API failures | Code0 chat suggested testing separate responses for connectivity failures and unexpected exceptions. Its advice to return 503 for parsing errors would misclassify invalid requests. | The original API returned 503 for a simulated `TypeError`. [Express](server/app.js) now returns 500 for that case and 503 for a simulated MongoDB network failure. Tests check that neither response exposes internal error details. Malformed JSON still returns 400. |
+| Verify month boundaries | Code0 chat suggested testing New Year and daylight saving boundaries. It also proposed displaying UTC timestamps in local time. | Formatting midnight UTC on January 1 in Los Angeles produced December 31. ExpoMan therefore keeps date-only strings and UTC display. At the same simulated instant, Chrome in Los Angeles and Kolkata showed identical stored dates, including leap day, but different correct defaults for today's date. |
+| Check money storage | Code0 Git Tree showed the changes to `shared/expenses.js` and `server/database.js` in `140fbb1`, making it possible to compare the parser's eight-digit limit with the schema's integer range. | Saved ₹0.01 and ₹9,99,99,999.99 via HTTP and read back 1 and 9,999,999,999 paise. A direct attempt to save fractional paise failed and preserved the stored value. |
+| Debug expense pagination | Code0's diff viewer for `1e4b4d9` showed that `ExpenseTable` held the page number while `main.jsx` sorted edited rows. That split explained why a saved entry could disappear from view. | Reproduced the failure in Chrome when moving a ride from page one to page three. The dashboard now selects the page containing the saved record. The regression test checks the row and page range. |
 
 ## Known limitations
 

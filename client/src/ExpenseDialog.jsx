@@ -11,6 +11,19 @@ export default function ExpenseDialog({ mode, item, defaultDate, onClose, onComp
   const [busy, setBusy] = useState(false)
   useEffect(() => { ref.current.showModal() }, [])
 
+  // Wait for React to render the linked message before focusing its field.
+  useEffect(() => {
+    ref.current.querySelector('[aria-invalid="true"]')?.focus()
+  }, [errors])
+
+  function field(name) {
+    return {
+      name, id: 'expense-' + name, required: true,
+      'aria-invalid': errors[name] ? true : undefined,
+      'aria-describedby': errors[name] ? name + '-error' : undefined,
+    }
+  }
+
   async function submit(event) {
     event.preventDefault()
     const data = Object.fromEntries(new FormData(event.currentTarget))
@@ -42,26 +55,30 @@ export default function ExpenseDialog({ mode, item, defaultDate, onClose, onComp
       </div>
       {deleting ? <p>Remove <strong>{item.title}</strong> ({money(item.amountPaise)})? This cannot be undone.</p> :
         <>
-          <label>Description
-            <input name="title" placeholder="e.g. Lunch with friends" maxLength={80} defaultValue={item?.title} required />
-            {errors.title && <small>{errors.title}</small>}
-          </label>
-          <label>Amount (₹)
-            <input name="amount" inputMode="decimal" placeholder="0.00"
-              defaultValue={item ? (item.amountPaise / 100).toFixed(2) : ''} required />
-            {errors.amount && <small>{errors.amount}</small>}
-          </label>
-          <label>Category
-            <select name="category" defaultValue={item?.category || ''} required>
+          <div className="field">
+            <label htmlFor="expense-title">Description</label>
+            <input {...field('title')} placeholder="e.g. Lunch with friends" maxLength={80} defaultValue={item?.title} />
+            {errors.title && <small id="title-error">{errors.title}</small>}
+          </div>
+          <div className="field">
+            <label htmlFor="expense-amount">Amount (₹)</label>
+            <input {...field('amount')} inputMode="decimal" placeholder="0.00"
+              defaultValue={item ? (item.amountPaise / 100).toFixed(2) : ''} />
+            {errors.amount && <small id="amount-error">{errors.amount}</small>}
+          </div>
+          <div className="field">
+            <label htmlFor="expense-category">Category</label>
+            <select {...field('category')} defaultValue={item?.category || ''}>
               <option value="" disabled>Select category</option>
               {categories.map(name => <option key={name}>{name}</option>)}
             </select>
-            {errors.category && <small>{errors.category}</small>}
-          </label>
-          <label>Date
-            <input name="date" type="date" defaultValue={item?.date || defaultDate} required />
-            {errors.date && <small>{errors.date}</small>}
-          </label>
+            {errors.category && <small id="category-error">{errors.category}</small>}
+          </div>
+          <div className="field">
+            <label htmlFor="expense-date">Date</label>
+            <input {...field('date')} type="date" defaultValue={item?.date || defaultDate} />
+            {errors.date && <small id="date-error">{errors.date}</small>}
+          </div>
         </>}
       {errors.message && <small role="alert">{errors.message}</small>}
       <div className="actions">

@@ -86,3 +86,18 @@ test('MongoDB stores both amount limits and rejects fractional paise', async () 
     assert.equal((await Expense.findById(saved._id)).amountPaise, expected)
   }
 })
+
+test('the API distinguishes database outages from unexpected errors without exposing details', async t => {
+  const log = t.mock.method(console, 'error', () => {})
+  const create = t.mock.method(Expense, 'create')
+  for (const [error, status] of [
+    [new mongoose.mongo.MongoNetworkError('private connection details'), 503],
+    [new TypeError('private implementation details'), 500],
+  ]) {
+    create.mock.mockImplementationOnce(async () => { throw error })
+    const result = await send('POST', status, example)
+    assert.ok(result.message)
+    assert.doesNotMatch(JSON.stringify(result), /private|stack/i)
+  }
+  assert.equal(log.mock.callCount(), 2)
+})
