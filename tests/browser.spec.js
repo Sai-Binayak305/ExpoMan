@@ -75,3 +75,36 @@ test('desktop and mobile overview, search, pagination, CSV and full expense life
   await button('Clear filters').click()
   await expect(page.locator('footer')).toContainText('1–8 of 18')
 })
+
+test('an initial network error can be retried without reloading the page', async ({ page }) => {
+  await page.route('**/api/expenses', route => route.abort(), { times: 1 })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('Cannot reach the server')
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('tbody tr').first()).toBeVisible()
+})
+
+test('CSV includes every filtered page and deleting the final match on page two returns to page one', async ({ page, request }) => {
+  for (let i = 1; i <= 9; i++) {
+    const response = await request.post('/api/expenses', {
+      data: { title: 'Fixture "coffee", ' + i, amount: '4.50', category: 'Other', date: '2024-02-0' + i },
+    })
+    expect(response.status()).toBe(201)
+  }
+  await page.goto('/')
+  await page.getByRole('button', { name: 'All expenses' }).click()
+  await page.getByLabel('Search expenses').fill('Fixture')
+  await page.getByRole('button', { name: 'Next page' }).click()
+  await expect(page.locator('footer')).toContainText('9–9 of 9')
+  const downloadEvent = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Export CSV' }).click()
+  const download = await downloadEvent
+  const csv = await readFile(await download.path(), 'utf8')
+  expect(csv.split('\n')).toHaveLength(10)
+  expect(csv).toContain('"Fixture ""coffee"", 9",Other,2024-02-09,4.50')
+  await page.getByRole('button', { name: 'Delete Fixture "coffee", 1' }).click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(page.locator('footer')).toContainText('1–8 of 8')
+  await expect(page.getByLabel('Search expenses')).toHaveValue('Fixture')
+})
