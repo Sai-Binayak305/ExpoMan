@@ -8,6 +8,9 @@ export const app = express()
 app.use(express.json({ limit: '8kb' }))
 
 function parseExpense(req, res, next) {
+  if (!req.is('application/json')) {
+    return res.status(415).json({ message: 'Send the expense as application/json.' })
+  }
   const errors = validateExpense(req.body)
   if (Object.keys(errors).length) return res.status(400).json({ message: 'Check the expense details.', errors })
   const { title, amount, category, date } = req.body
@@ -46,6 +49,7 @@ app.use('/api', (req, res) => res.status(404).json({ message: 'Unknown API route
 app.use(express.static(fileURLToPath(new URL('../client/dist', import.meta.url))))
 
 app.use((error, req, res, next) => {
+  if (error.status === 415) return res.status(415).json({ message: 'Unsupported encoding. Send UTF-8 JSON.' })
   if (error.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON.' })
   if (error.type === 'entity.too.large') return res.status(413).json({ message: 'Request too large.' })
   if (error instanceof mongoose.Error.ValidationError) {
